@@ -1,11 +1,14 @@
-# Rust build output
-/target/
-/dist/
-/packaging/arch/src/target/
-/packaging/arch/pkg/
+# Rust build output (at any depth)
+target/
 
-# Generated Arch Linux packages
+# Release and Arch Linux package build output
+/dist/
+/packaging/arch/src/
+/packaging/arch/pkg/
 /packaging/arch/*.pkg.tar.*
+
+# Local OS branding assets; keep Coranux DE branding tracked
+/img/coranuxOS.*
 
 # Local logs and editor/OS files
 *.log

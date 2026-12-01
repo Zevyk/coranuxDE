@@ -1,5 +1,9 @@
 # Coranux
 
+<p align="center">
+  <img src="img/coranuxDE.png" alt="Icône de CoranuxDE" width="160">
+</p>
+
 Coranux is an original desktop environment for **Arch Linux x86_64 and its
 derivatives**, built around a different vision of what a desktop environment
 can be. The project is still in beta: bugs may occur, and its features and
@@ -7,11 +11,14 @@ appearance are not final. The long-term goal is to make the environment fully
 customizable.
 
 Coranux is compatible with LightDM and its Wayland session. It can also be
-started from a TTY.
+started from a TTY. All Coranux components, including the LightDM greeter and
+the session launcher, are grouped in [`script/`](script/).
 
 ## Build and run from Rust source
 
-Install Rust and Cargo, then build all components from the repository root:
+Install Rust and Cargo. This single command builds the session, compositor,
+desktop, panel, standalone launcher, and LightDM greeter from the repository
+root:
 
 ```sh
 cargo build --release --locked --bins

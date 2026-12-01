@@ -4,5 +4,5 @@ Comment=Coranux desktop environment
 Exec=/usr/bin/coranuxDE
 TryExec=/usr/bin/coranuxDE
 Type=Application
-X-LightDM-DesktopName=Coranuxde
+X-LightDM-DesktopName=CoranuxDE
 X-LightDM-Session-Type=wayland

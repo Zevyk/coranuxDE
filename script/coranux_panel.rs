@@ -1,5 +1,5 @@
 use std::path::PathBuf;
-use std::process::Command;
+use std::process::{Child, Command};
 use std::time::{Duration, Instant};
 
 use eframe::egui::{self, Align, Color32, Layout, RichText, ScrollArea, Stroke};
@@ -48,6 +48,8 @@ struct CoranuxPanel {
     state_file: PathBuf,
     command_file: PathBuf,
     launchers_file: PathBuf,
+    launcher_process: Option<Child>,
+    launcher_icon: Option<egui::TextureHandle>,
     snapshot: PanelSnapshot,
     launchers: Vec<PinnedLauncher>,
     plugins: Vec<Box<dyn PanelPlugin>>,
@@ -274,6 +276,8 @@ impl CoranuxPanel {
             state_file,
             command_file,
             launchers: read_pinned_launchers(&launchers_file),
+            launcher_process: None,
+            launcher_icon: None,
             launchers_file,
             snapshot: PanelSnapshot::default(),
             plugins: discover_plugins(),
@@ -309,6 +313,79 @@ impl CoranuxPanel {
 
     fn cycle_keyboard_layout(&self) {
         self.send_compositor_command("layout-next");
+    }
+
+    fn show_launcher_button(&mut self, ui: &mut egui::Ui) {
+        if self.launcher_icon.is_none()
+            && let Ok(image) = image::load_from_memory(include_bytes!("../img/coranuxDE.png"))
+        {
+            let image = image.to_rgba8();
+            let image = image::imageops::thumbnail(&image, 64, 64);
+            self.launcher_icon = Some(ui.ctx().load_texture(
+                "coranux-launcher-brand",
+                egui::ColorImage::from_rgba_unmultiplied(
+                    [image.width() as usize, image.height() as usize],
+                    image.as_raw(),
+                ),
+                egui::TextureOptions::LINEAR,
+            ));
+        }
+        let button_widget = if let Some(icon) = &self.launcher_icon {
+            egui::Button::image(egui::Image::new((icon.id(), egui::Vec2::splat(26.0))))
+        } else {
+            egui::Button::new(
+                RichText::new("C")
+                    .size(18.0)
+                    .strong()
+                    .color(Color32::from_rgb(236, 245, 248)),
+            )
+        };
+        let button = ui
+            .add_sized(
+                [34.0, 34.0],
+                button_widget
+                    .fill(Color32::from_rgb(21, 38, 53))
+                    .stroke(Stroke::new(1.0_f32, Color32::from_rgb(65, 112, 139))),
+            )
+            .on_hover_text("Afficher les applications installées");
+        if button.clicked() {
+            self.launch_launcher();
+        }
+    }
+
+    fn launch_launcher(&mut self) {
+        if let Some(mut child) = self.launcher_process.take() {
+            match child.try_wait() {
+                Ok(None) => {
+                    self.launcher_process = Some(child);
+                    return;
+                }
+                Ok(Some(status)) if !status.success() => {
+                    eprintln!("coranux_panel: le launcher s’est arrêté avec {status}");
+                }
+                Ok(Some(_)) => {}
+                Err(error) => {
+                    eprintln!("coranux_panel: impossible de vérifier le launcher : {error}");
+                    self.launcher_process = Some(child);
+                    return;
+                }
+            }
+        }
+
+        let executable = match std::env::current_exe() {
+            Ok(path) => path.with_file_name("coranux-launcher"),
+            Err(error) => {
+                eprintln!("coranux_panel: impossible de localiser le launcher : {error}");
+                return;
+            }
+        };
+        match Command::new(&executable).spawn() {
+            Ok(child) => self.launcher_process = Some(child),
+            Err(error) => eprintln!(
+                "coranux_panel: impossible de lancer {} : {error}",
+                executable.display()
+            ),
+        }
     }
 
     fn send_compositor_command(&self, command: &str) {
@@ -543,12 +620,7 @@ impl eframe::App for CoranuxPanel {
                         .corner_radius(egui::CornerRadius::same(7))
                         .inner_margin(egui::Margin::symmetric(9, 4))
                         .show(ui, |ui| {
-                            ui.label(
-                                RichText::new("C")
-                                    .size(14.0)
-                                    .strong()
-                                    .color(Color32::from_rgb(116, 218, 245)),
-                            );
+                            self.show_launcher_button(ui);
                         });
                     ui.add_space(4.0);
                     ui.label(
@@ -647,6 +719,10 @@ impl eframe::App for CoranuxPanel {
                     });
                 });
             });
+    }
+
+    fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
+        [0.0, 0.0, 0.0, 0.0]
     }
 }
 

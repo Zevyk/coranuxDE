@@ -10,19 +10,27 @@ default-run = "coranux_session"
 
 [[bin]]
 name = "coranux_session"
-path = "src/bin/coranux_session.rs"
+path = "script/coranux_session.rs"
 
 [[bin]]
 name = "coranux_wm"
-path = "src/bin/coranux_wm.rs"
+path = "script/coranux_wm.rs"
 
 [[bin]]
 name = "coranux_desktop"
-path = "src/bin/coranux_desktop.rs"
+path = "script/coranux_desktop.rs"
 
 [[bin]]
 name = "coranux_panel"
-path = "src/bin/coranux_panel.rs"
+path = "script/coranux_panel.rs"
+
+[[bin]]
+name = "coranux-launcher"
+path = "script/coranux_launcher.rs"
+
+[[bin]]
+name = "coranux-greeter"
+path = "script/coranux-greeter.rs"
 
 [dependencies]
 eframe = "0.32"
@@ -35,3 +43,5 @@ libc = "0.2"
 bitflags = "2"
 smithay = { version = "0.7.0", default-features = false, features = ["backend_drm", "backend_egl", "backend_gbm", "backend_libinput", "backend_session_libseat", "backend_udev", "wayland_frontend", "desktop", "renderer_gl", "xwayland"] }
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+resvg = { version = "0.45", default-features = false }
+x11-dl = "2"

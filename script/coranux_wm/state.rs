@@ -537,7 +537,8 @@ impl Smallvil {
         self.pending_open_animations.push(surface.clone());
         let desktop = is_desktop_toplevel(toplevel);
         let panel = is_panel_toplevel(toplevel);
-        let floating = toplevel.parent().is_some();
+        let launcher = self.is_launcher_toplevel(toplevel);
+        let floating = toplevel.parent().is_some() || launcher;
         self.ensure_panel_window_id(&surface);
         self.set_window_role(&surface, desktop, panel, floating);
         self.set_window_z_index(window, desktop, panel);
@@ -559,7 +560,7 @@ impl Smallvil {
                 ))
             })
             .unwrap_or_else(|| Size::from((960, 640)));
-        if !desktop {
+        if !desktop && !launcher {
             if !self
                 .free_window_geometries
                 .iter()
@@ -591,6 +592,7 @@ impl Smallvil {
             || geometry.size.h <= 0
             || self.is_desktop_surface(surface)
             || self.is_panel_surface(surface)
+            || self.is_launcher_surface(surface)
         {
             return;
         }
@@ -688,9 +690,30 @@ impl Smallvil {
         };
         let desktop = is_desktop_toplevel(toplevel);
         let panel = is_panel_toplevel(toplevel);
-        let floating = toplevel.parent().is_some();
+        let launcher = self.is_launcher_toplevel(toplevel);
+        let floating = toplevel.parent().is_some() || launcher;
         self.set_window_role(surface, desktop, panel, floating);
         self.set_window_z_index(&window, desktop, panel);
+        let launcher_output_geometry = if launcher {
+            self.space
+                .outputs()
+                .next()
+                .and_then(|output| self.space.output_geometry(output))
+        } else {
+            None
+        };
+        if let Some(output_geometry) = launcher_output_geometry {
+            let size = Size::from((
+                output_geometry.size.w.min(440),
+                (output_geometry.size.h - PANEL_HEIGHT).max(240),
+            ));
+            toplevel.with_pending_state(|state| state.size = Some(size));
+            self.space
+                .map_element(window.clone(), output_geometry.loc, false);
+            if toplevel.is_initial_configure_sent() {
+                toplevel.send_pending_configure();
+            }
+        }
         if desktop {
             self.resize_desktop_surfaces();
         } else if panel {
@@ -809,9 +832,12 @@ impl Smallvil {
     }
 
     fn set_window_z_index(&mut self, window: &Window, desktop: bool, panel: bool) {
+        let launcher = window
+            .toplevel()
+            .is_some_and(|toplevel| self.is_launcher_toplevel(toplevel));
         let z_index = if desktop {
             smithay::desktop::space::RenderZindex::Background
-        } else if panel {
+        } else if panel || launcher {
             smithay::desktop::space::RenderZindex::Overlay
         } else {
             smithay::desktop::space::RenderZindex::Shell
@@ -857,6 +883,21 @@ impl Smallvil {
                 .is_some_and(|toplevel| is_panel_toplevel(&toplevel))
     }
 
+    pub fn is_launcher_surface(&self, surface: &WlSurface) -> bool {
+        self.window_for_surface(surface)
+            .and_then(|window| window.toplevel().cloned())
+            .is_some_and(|toplevel| {
+                current_app_id(&toplevel).as_deref() == Some("coranux_launcher")
+            })
+    }
+
+    pub fn is_launcher_toplevel(
+        &self,
+        toplevel: &smithay::wayland::shell::xdg::ToplevelSurface,
+    ) -> bool {
+        current_app_id(toplevel).as_deref() == Some("coranux_launcher")
+    }
+
     fn ensure_panel_window_id(&mut self, surface: &WlSurface) -> u64 {
         if let Some((_, id)) = self
             .panel_window_ids
@@ -895,7 +936,10 @@ impl Smallvil {
             let Some(surface) = self.wl_surface_for_window(&window) else {
                 continue;
             };
-            if self.is_desktop_surface(&surface) || self.is_panel_surface(&surface) {
+            if self.is_desktop_surface(&surface)
+                || self.is_panel_surface(&surface)
+                || self.is_launcher_surface(&surface)
+            {
                 continue;
             }
             let id = self.ensure_panel_window_id(&surface);
@@ -1230,7 +1274,10 @@ impl Smallvil {
             .elements()
             .filter_map(|window| {
                 let surface = self.wl_surface_for_window(window)?;
-                if self.is_desktop_surface(&surface) || self.is_panel_surface(&surface) {
+                if self.is_desktop_surface(&surface)
+                    || self.is_panel_surface(&surface)
+                    || self.is_launcher_surface(&surface)
+                {
                     return None;
                 }
                 let fullscreen = window.toplevel().is_some_and(|toplevel| {

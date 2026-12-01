@@ -38,6 +38,7 @@ impl XdgShellHandler for Smallvil {
     }
 
     fn new_toplevel(&mut self, surface: ToplevelSurface) {
+        let is_launcher = self.is_launcher_toplevel(&surface);
         let window = Window::new_wayland_window(surface);
         let output_size = self
             .space
@@ -49,10 +50,21 @@ impl XdgShellHandler for Smallvil {
             .map(|size| size.w.min(size.h).saturating_sub(180).max(1))
             .unwrap_or(240);
         let offset = INITIAL_WINDOW_OFFSET + self.next_window_offset.rem_euclid(offset_limit);
-        self.next_window_offset = (self.next_window_offset + 36).rem_euclid(offset_limit);
-        self.space
-            .map_element(window.clone(), (offset, offset), false);
-        self.register_toplevel(&window, (offset, offset).into());
+        if !is_launcher {
+            self.next_window_offset = (self.next_window_offset + 36).rem_euclid(offset_limit);
+        }
+        let location = if is_launcher {
+            self.space
+                .outputs()
+                .next()
+                .and_then(|output| self.space.output_geometry(output))
+                .map(|geometry| geometry.loc)
+                .unwrap_or_default()
+        } else {
+            (offset, offset).into()
+        };
+        self.space.map_element(window.clone(), location, false);
+        self.register_toplevel(&window, location);
     }
 
     fn new_popup(&mut self, surface: PopupSurface, _positioner: PositionerState) {

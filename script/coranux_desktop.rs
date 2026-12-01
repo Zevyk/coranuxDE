@@ -107,10 +107,11 @@ struct BureauApp {
     mode_transition_progress: f32,
     transition_old_mode: Option<ViewMode>,
     transition_old_entries: Vec<(PathBuf, Option<PathBuf>)>,
+    brand_icon: egui::TextureHandle,
 }
 
 impl BureauApp {
-    fn new() -> Self {
+    fn new(brand_icon: egui::TextureHandle) -> Self {
         let home = std::env::var_os("HOME")
             .map(PathBuf::from)
             .unwrap_or_else(|| PathBuf::from("."));
@@ -189,6 +190,7 @@ impl BureauApp {
             mode_transition_progress: 1.0,
             transition_old_mode: None,
             transition_old_entries: Vec::new(),
+            brand_icon,
         }
     }
 
@@ -1308,16 +1310,13 @@ impl eframe::App for BureauApp {
             painter.circle_stroke(graph_center, 73.0, Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(181, 211, 224, 58)));
 
             let emblem_center = graph_center - Vec2::new(0.0, 12.0);
-            painter.circle_filled(emblem_center, 34.0, Color32::from_rgba_unmultiplied(core_accent.r(), core_accent.g(), core_accent.b(), 19));
-            painter.circle_stroke(emblem_center, 31.0, Stroke::new(1.0_f32, core_accent.gamma_multiply(0.55)));
-            for index in 0..6 {
-                let angle = index as f32 * std::f32::consts::TAU / 6.0;
-                let start = emblem_center + Vec2::angled(angle) * 38.0;
-                let end = emblem_center + Vec2::angled(angle) * 49.0;
-                painter.line_segment([start, end], Stroke::new(1.5_f32, core_accent.gamma_multiply(0.7)));
-                painter.circle_filled(end, 2.0, Color32::from_rgb(196, 232, 239));
-            }
-            painter.text(emblem_center, Align2::CENTER_CENTER, "C", FontId::proportional(45.0), Color32::from_rgb(236, 245, 248));
+            let emblem_rect = egui::Rect::from_center_size(emblem_center, Vec2::splat(66.0));
+            painter.image(
+                self.brand_icon.id(),
+                emblem_rect,
+                egui::Rect::from_min_max(Pos2::ZERO, egui::pos2(1.0, 1.0)),
+                Color32::WHITE,
+            );
             painter.text(graph_center + Vec2::new(0.0, 43.0), Align2::CENTER_CENTER, "CORANUX", FontId::proportional(12.0), Color32::WHITE);
             painter.text(graph_center + Vec2::new(0.0, 59.0), Align2::CENTER_CENTER, if self.mode == ViewMode::Bureau { "BUREAU" } else { "APPLICATIONS" }, FontId::proportional(9.0), Color32::from_rgb(172, 202, 215));
             if core_response.clicked() && self.mode_transition_progress >= 0.998 {
@@ -1461,7 +1460,7 @@ impl eframe::App for BureauApp {
                     .inner_margin(egui::Margin::symmetric(13, 9))
                     .show(ui, |ui| {
                         ui.horizontal(|ui| {
-                            ui.label(egui::RichText::new("◉").size(27.0).strong().color(Color32::from_rgb(245, 164, 108)));
+                            ui.add(egui::Image::new((self.brand_icon.id(), Vec2::splat(34.0))));
                             ui.vertical(|ui| {
                                 ui.label(egui::RichText::new("CORANUX DE").size(16.0).strong().color(Color32::from_rgb(236, 223, 205)));
                                 ui.label(egui::RichText::new(&self.message).size(12.0).color(Color32::from_rgb(156, 194, 207)));
@@ -2047,10 +2046,22 @@ fn main() -> eframe::Result {
     eframe::run_native(
         "Coranux Desktop",
         options,
-        Box::new(|_creation_context| {
+        Box::new(|creation_context| {
             eprintln!("coranux_desktop: initialisation du bureau commencée");
             let started = std::time::Instant::now();
-            let app = BureauApp::new();
+            let logo = image::load_from_memory(include_bytes!("../img/coranuxDE.png"))
+                .expect("embedded Coranux DE logo must be a valid PNG")
+                .to_rgba8();
+            let logo = image::imageops::thumbnail(&logo, 128, 128);
+            let brand_icon = creation_context.egui_ctx.load_texture(
+                "coranux-de-brand",
+                egui::ColorImage::from_rgba_unmultiplied(
+                    [logo.width() as usize, logo.height() as usize],
+                    logo.as_raw(),
+                ),
+                egui::TextureOptions::LINEAR,
+            );
+            let app = BureauApp::new(brand_icon);
             eprintln!(
                 "coranux_desktop: initialisation terminée en {:.2}s",
                 started.elapsed().as_secs_f32()

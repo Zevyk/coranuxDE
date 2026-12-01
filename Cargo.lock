@@ -805,10 +805,12 @@ dependencies = [
  "freedesktop-icons",
  "image",
  "libc",
+ "resvg",
  "serde",
  "serde_json",
  "smithay",
  "tracing-subscriber",
+ "x11-dl",
 ]
 
 [[package]]

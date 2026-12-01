@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Coranux Greeter
+Comment=Greeter LightDM de Coranux
+Exec=/usr/lib/coranux/coranux-greeter
+Type=Application
+X-LightDM-Greeter=true

@@ -11,16 +11,18 @@
    cargo build --release --locked --bins
    ```
 
-4. Prepare an archive containing all four executables and a SHA-256 checksum:
+4. Prepare an archive containing all six executables and a SHA-256 checksum:
 
    ```sh
    version=0.1.0-beta.1
    archive_dir="dist/coranux-${version}-linux-x86_64"
    mkdir -p "$archive_dir/bin"
-   for binary in coranux_session coranux_wm coranux_desktop coranux_panel; do
+   for binary in coranux_session coranux_wm coranux_desktop coranux_panel coranux-launcher coranux-greeter; do
      install -m755 "target/release/$binary" "$archive_dir/bin/$binary"
    done
    cp README.md "$archive_dir/"
+   mkdir -p "$archive_dir/img"
+   cp img/coranuxDE.png "$archive_dir/img/"
    tar -C dist -czf "${archive_dir}.tar.gz" "$(basename "$archive_dir")"
    sha256sum "${archive_dir}.tar.gz" > "${archive_dir}.tar.gz.sha256"
    ```

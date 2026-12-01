@@ -1,14 +1,42 @@
 pkgname=coranux
 pkgver=0.1.0
-pkgrel=14
+pkgrel=19
 pkgdesc='Coranux desktop environment'
+url='https://github.com/SamouraiT3/coranux'
 arch=('x86_64')
-license=('unknown')
-depends=('libdrm' 'libinput' 'libxkbcommon' 'mesa' 'seatd' 'systemd-libs' 'xorg-xwayland')
-makedepends=('cargo')
+license=('MIT')
+depends=(
+    'libdrm'
+    'libinput'
+    'libx11'
+    'libxkbcommon'
+    'glib2'
+    'lightdm'
+    'mesa'
+    'seatd'
+    'systemd-libs'
+    'xdg-utils'
+    'xorg-xwayland'
+)
+makedepends=('rust' 'pkgconf')
+optdepends=(
+    'gtk3: fallback for launching desktop applications'
+    'libpulse: pactl-based panel volume controls (requires a PulseAudio-compatible server)'
+    'wireplumber: wpctl-based PipeWire panel volume controls'
+    'xdg-user-dirs: resolve the configured Desktop directory'
+)
 options=('!debug')
 source=()
 sha256sums=()
+
+_binaries=(
+    coranux_session
+    coranux_wm
+    coranux_desktop
+    coranux_panel
+    coranux-launcher
+    coranux-greeter
+)
 
 build() {
     cargo build \
@@ -16,10 +44,7 @@ build() {
         --target-dir "$srcdir/target" \
         --release \
         --locked \
-        --bin coranux_session \
-        --bin coranux_wm \
-        --bin coranux_desktop \
-        --bin coranux_panel
+        --bins
 }
 
 check() {
@@ -32,13 +57,19 @@ check() {
 
 package() {
     local binary
-    for binary in coranux_session coranux_wm coranux_desktop coranux_panel; do
+    for binary in "${_binaries[@]}"; do
         install -Dm755 "$srcdir/target/release/$binary" \
             "$pkgdir/usr/lib/coranux/$binary"
     done
 
-    install -Dm755 "$startdir/../coranuxDE" \
+    install -Dm755 "$startdir/../../script/coranuxDE" \
         "$pkgdir/usr/bin/coranuxDE"
     install -Dm644 "$startdir/../coranux.desktop" \
         "$pkgdir/usr/share/wayland-sessions/coranux.desktop"
+    install -Dm644 "$startdir/../../script/coranux-greeter.desktop" \
+        "$pkgdir/usr/share/xgreeters/coranux-greeter.desktop"
+    install -Dm644 "$startdir/../../script/lightdm.conf.example" \
+        "$pkgdir/usr/share/doc/coranux/lightdm.conf.example"
+    install -Dm644 "$startdir/../../LICENSE" \
+        "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }
